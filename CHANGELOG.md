@@ -6,7 +6,7 @@ the version in `pfUI-tradeskill.toc` into the GitHub release notes, so write it 
 Versions follow [semantic versioning](https://semver.org/): a fix raises the last number, a
 new feature the middle one. While the first number is 0 the addon isn't considered stable yet.
 
-## [Unreleased]
+## [0.5.0] - 2026-11-28
 
 ### Added
 - The Missing Recipes panel has **Trainer** and **Vendor** tick boxes beside **Learnable now**:
