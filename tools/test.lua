@@ -1042,6 +1042,54 @@ Eq(mp.empty.text, "Nothing more to learn at this skill.", "and says so")
 mp.only.GetChecked = function() return nil end
 mp.only.scripts.OnClick()
 Eq(rawget(mp.rows[1], "entry") ~= nil, true, "All recipes lists them again")
+-- Trainer and Vendor narrow to how a recipe is learned, and together show both
+local trainers, vendors, both = 0, 0, 0
+for _, m in ipairs(M.Missing("TradeSkill")) do
+  if m.trainer then trainers = trainers + 1 end
+  if m.vendor then vendors = vendors + 1 end
+  if m.trainer or m.vendor then both = both + 1 end
+end
+Eq(trainers > 0 and vendors > 0, true, "Blacksmithing has trainer and vendor recipes")
+local function Shown()
+  local n = 0
+  for _, row in ipairs(mp.rows) do if rawget(row, "entry") then n = n + 1 end end
+  return n
+end
+local function Tick(box, on)
+  box.GetChecked = function() return on and 1 or nil end
+  this = box
+  box.scripts.OnClick()
+end
+mp.visible = 30
+Tick(mp.trainer, true)
+Eq(Shown(), math.min(trainers, 30), "Trainer shows only trainer recipes")
+for _, row in ipairs(mp.rows) do
+  local m = rawget(row, "entry")
+  if m and not m.trainer then Eq(m.name, nil, "a row Trainer shouldn't show") end
+end
+Tick(mp.vendor, true)
+Eq(Shown(), math.min(both, 30), "Trainer and Vendor show either")
+Tick(mp.trainer, false)
+Eq(Shown(), math.min(vendors, 30), "Vendor shows only vendor recipes")
+Tick(mp.only, true)
+Eq(Shown(), 0, "Learnable now still narrows them")
+Eq(mp.empty.text, "No missing recipe matches these filters.", "and says the filters match nothing")
+Tick(mp.only, false)
+Tick(mp.vendor, false)
+Eq(Shown() > 0, true, "untick them all for every recipe")
+-- pfQuest's vendors count too
+local quest = M.RecipeDB.Blacksmithing
+local plain
+for _, c in ipairs(quest) do
+  if c[7] and not string.find(c[7][1][2], "v") and string.find(c[4], "t") == nil then plain = c break end
+end
+pfDB = { items = { data = { [plain[7][1][1]] = { V = { [1] = 0 } } } } }
+local viaQuest
+for _, m in ipairs(M.Missing("TradeSkill")) do
+  if m.spell == plain[1] then viaQuest = m.vendor end
+end
+Eq(viaQuest, true, "a recipe pfQuest says a vendor sells counts as vendor")
+pfDB = nil
 -- the panel follows the window's own layout once it can be measured: a window whose top is
 -- at 500, title 490-478, rank bar 460-440, details pane from 430, recipe list pane to 80
 local function At(t, b) return { GetTop = function() return t end, GetBottom = function() return b end } end

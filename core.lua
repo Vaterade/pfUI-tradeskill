@@ -993,9 +993,10 @@ function M.ParseReagents(s)
   return list
 end
 
--- { { spell, name, skill, how, item, reagents, recipes = { { id, sources } }, level }, ... }
--- by skill level, how many recipes the profession has, and the rank; nil when the list has
--- nothing for the window's profession
+-- { { spell, name, skill, how, item, reagents, recipes = { { id, sources } }, level, trainer,
+-- vendor }, ... } by skill level, how many recipes the profession has, and the rank; nil when
+-- the list has nothing for the window's profession. trainer is true when a trainer teaches the
+-- recipe, vendor when a vendor sells its recipe item.
 function M.Missing(ctx)
   local window = M.windows[ctx]
   local profession = window and window.Profession()
@@ -1017,6 +1018,7 @@ function M.Missing(ctx)
   local own = not window.Linked() and IsPlayerSpell
 
   local missing, all = {}, M.RecipeDB[english]
+  local items = pfDB and pfDB.items and pfDB.items.data
   for _, craft in ipairs(all) do
     local spell, name = craft[1], M.RecipeName(craft[2])
     local known = spells[spell] or names[Key(name)] or names[Key(craft[2])]
@@ -1025,12 +1027,17 @@ function M.Missing(ctx)
       local recipes, how = {}, {}
       local learned = Describe(craft[4], LEARNED)
       if learned ~= "" then table.insert(how, learned) end
+      local vendor = false
       for _, r in ipairs(craft[7] or {}) do
         table.insert(recipes, { id = r[1], sources = Describe(r[2], RECIPE) })
         table.insert(how, Describe(r[2], RECIPE))
+        -- sold by a vendor in the list, or in pfQuest's database when it's loaded
+        local item = items and items[r[1]]
+        if string.find(r[2] or "", "v", 1, true) or (item and item.V and next(item.V)) then vendor = true end
       end
       table.insert(missing, { spell = spell, name = name, skill = craft[3], how = table.concat(how, "; "),
-        item = craft[5], reagents = craft[6], recipes = recipes, level = craft[8] })
+        item = craft[5], reagents = craft[6], recipes = recipes, level = craft[8],
+        trainer = string.find(craft[4] or "", "t", 1, true) ~= nil, vendor = vendor })
     end
   end
   return missing, table.getn(all), window.Rank()

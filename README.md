@@ -71,6 +71,9 @@ It opens a panel beside the window in place of the task list; **Queue** brings t
   makes, and how it's learned (trainer, quest...) or where its recipe comes from (vendor, drop...).
 - Hover a recipe for its reagents and any level it needs.
 - Tick **Learnable now** to narrow the list to what your rank allows.
+- Tick **Trainer** for the recipes a trainer teaches, **Vendor** for those whose recipe a vendor
+  sells (from the recipe list, or pfQuest's database when it's loaded), or both for either. They
+  combine with **Learnable now**.
 - With [pfQuest](https://github.com/brues-code/pfQuest) loaded, hovering the recipe item at the
   right of a line names the vendors, mobs and chests it comes from and their zones, and clicking it
   shows them on the world map. [pfQuest-octo-plus](https://github.com/Salahaja/pfQuest-octo-plus)

@@ -556,7 +556,7 @@ pfUI:RegisterModule("trades", function()
   -- the list's width and how many of its rows fit come from the panes (see PlaceBeside)
   local MISSING_WIDTH = INNER
   local missingList, missingShown, missingRank = {}, {}, 0
-  local learnableOnly
+  local learnableOnly, trainerOnly, vendorOnly
 
   local function MissingRowTooltip()
     local m = this.entry
@@ -676,8 +676,13 @@ pfUI:RegisterModule("trades", function()
         row:Hide()
       end
     end
-    missing.empty:SetText(total == 0 and (table.getn(missingList) == 0 and T["Every recipe is known."]
-      or T["Nothing more to learn at this skill."]) or "")
+    local why = T["Nothing more to learn at this skill."]
+    if table.getn(missingList) == 0 then
+      why = T["Every recipe is known."]
+    elseif trainerOnly or vendorOnly then
+      why = T["No missing recipe matches these filters."]
+    end
+    missing.empty:SetText(total == 0 and why or "")
   end
 
   -- reads the window again and redraws
@@ -686,10 +691,12 @@ pfUI:RegisterModule("trades", function()
     local list, total, rank = M.Missing(ctx)
     missingList, missingRank = list or {}, rank or 0
     missingShown = missingList
-    if learnableOnly then
+    -- Trainer and Vendor together show either kind; Learnable now narrows what they show
+    if learnableOnly or trainerOnly or vendorOnly then
       missingShown = {}
       for _, m in ipairs(missingList) do
-        if m.skill <= missingRank then table.insert(missingShown, m) end
+        local source = not (trainerOnly or vendorOnly) or (trainerOnly and m.trainer) or (vendorOnly and m.vendor)
+        if source and (not learnableOnly or m.skill <= missingRank) then table.insert(missingShown, m) end
       end
     end
     if list then
@@ -699,6 +706,8 @@ pfUI:RegisterModule("trades", function()
       missing.empty:SetText(T["No recipe list for this profession."])
     end
     missing.only:SetChecked(learnableOnly and 1 or nil)
+    missing.trainer:SetChecked(trainerOnly and 1 or nil)
+    missing.vendor:SetChecked(vendorOnly and 1 or nil)
     FauxScrollFrame_SetOffset(missing.scroll, 0)
     DrawMissing()
   end
@@ -725,27 +734,36 @@ pfUI:RegisterModule("trades", function()
 
     missing.close = CloseButton(missing, function() SetMissingShown(false) end)
 
-    -- a tick box like the window's own "Have materials" and "Improves skill": the same skin,
-    -- size and gold label
-    serial = serial + 1
-    local checkName = "pfUITradesButton" .. serial
-    missing.only = CreateFrame("CheckButton", checkName, missing, "UICheckButtonTemplate")
+    -- tick boxes like the window's own "Have materials" and "Improves skill": the same skin,
+    -- size and gold label; set(ticked) keeps what a click leaves
     local like = _G[ctx .. "MatsCheckButton"] or _G[ctx .. "FrameMatsCheckButton"]
     local size = like and like:GetWidth() or 24
     if not size or size <= 0 then size = 24 end
-    missing.only:SetWidth(size)
-    missing.only:SetHeight(size)
-    SkinCheckbox(missing.only)
-    local label = _G[checkName .. "Text"] or Font(missing.only)
-    label:ClearAllPoints()
-    label:SetPoint("LEFT", missing.only, "RIGHT", 0, 1)
-    label:SetFont(pfUI.font_default, C.global.font_size, "OUTLINE")
-    label:SetText(T["Learnable now"])
-    label:SetTextColor(1, .82, 0)
-    missing.only:SetScript("OnClick", function()
-      learnableOnly = this:GetChecked() and true or false
-      RefreshMissing()
-    end)
+    local function Check(text, set)
+      serial = serial + 1
+      local checkName = "pfUITradesButton" .. serial
+      local check = CreateFrame("CheckButton", checkName, missing, "UICheckButtonTemplate")
+      check:SetWidth(size)
+      check:SetHeight(size)
+      SkinCheckbox(check)
+      local label = _G[checkName .. "Text"] or Font(check)
+      label:ClearAllPoints()
+      label:SetPoint("LEFT", check, "RIGHT", 0, 1)
+      label:SetFont(pfUI.font_default, C.global.font_size, "OUTLINE")
+      label:SetText(text)
+      label:SetTextColor(1, .82, 0)
+      check.label = label
+      check:SetScript("OnClick", function()
+        set(this:GetChecked() and true or false)
+        RefreshMissing()
+      end)
+      return check
+    end
+    missing.only = Check(T["Learnable now"], function(on) learnableOnly = on end)
+    missing.trainer = Check(T["Trainer"], function(on) trainerOnly = on end)
+    missing.trainer:SetPoint("LEFT", missing.only.label, "RIGHT", 8, -1)
+    missing.vendor = Check(T["Vendor"], function(on) vendorOnly = on end)
+    missing.vendor:SetPoint("LEFT", missing.trainer.label, "RIGHT", 8, -1)
 
 
     missing.scroll = CreateFrame("ScrollFrame", "pfUITradesMissingScroll", missing, "FauxScrollFrameTemplate")
